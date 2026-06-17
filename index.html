@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2026 Wellness Quest 🏰</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* --- CSS VARIABLES & RESET --- */
+:root {
+  --yellow:#f5c518; --yellow-dk:#c8980a; --blue:#29b6f6; --blue-dk:#01579b;
+  --orange:#ff7043; --orange-dk:#bf360c; --bg:#f0efe0;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:'Nunito',sans-serif;overflow:hidden;background:var(--bg);}
+
+/* --- SCREENS --- */
+.screen{display:none;height:100vh;flex-direction:column;}
+#s-home.on{display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#fffbe6,#e8f5e9,#e3f2fd);padding:20px;overflow-y:auto;}
+#s-host.on{display:flex;background:#fafaf0;}
+#s-game.on{display:grid;grid-template-rows:auto 1fr;background:#f0efe0;}
+
+/* --- UI COMPONENTS --- */
+.card{background:white;border-radius:22px;padding:28px;box-shadow:0 8px 32px rgba(0,0,0,0.1);}
+.lbl{display:block;font-size:.68rem;font-weight:900;text-transform:uppercase;letter-spacing:1.5px;color:var(--orange);margin-bottom:7px;}
+.inp{width:100%;padding:11px 14px;border-radius:10px;border:2px solid #e0e0e0;background:#fafafa;font-family:'Nunito',sans-serif;font-size:.92rem;outline:none;}
+.inp:focus{border-color:var(--yellow-dk);}
+.field{margin-bottom:16px;}
+.btn-gold{display:block;width:100%;padding:14px;border-radius:12px;border:none;font-family:'Fredoka One',cursive;font-size:1.15rem;background:linear-gradient(135deg,var(--orange),var(--yellow-dk));color:white;cursor:pointer;box-shadow:0 4px 0 var(--orange-dk);margin-top:10px;transition:transform 0.1s;}
+.btn-gold:hover{transform:translateY(-2px);}
+.btn-gold:active{transform:translateY(2px);box-shadow:0 2px 0 var(--orange-dk);}
+.btn-ghost{display:block;width:100%;padding:11px;border-radius:10px;border:2px solid #ddd;background:transparent;font-family:'Nunito',sans-serif;font-size:.9rem;font-weight:800;color:#777;cursor:pointer;margin-top:8px;}
+.btn-sm{padding:7px 13px;border-radius:8px;border:2px solid #ddd;background:#fff;font-family:'Nunito',sans-serif;font-size:.8rem;font-weight:800;cursor:pointer;}
+.btn-sm.on{background:var(--yellow);color:#fff;border-color:var(--yellow-dk);}
+.home-card{max-width:520px;width:100%;border:3px solid var(--yellow);}
+
+/* --- CANVAS ENGINE --- */
+.app-hdr{background:white;border-bottom:3px solid var(--yellow);padding:10px 18px;display:flex;align-items:center;justify-content:space-between;z-index:50;}
+.canvas-wrap{flex:1;overflow:hidden;position:relative;background:#fdfdf9;cursor:grab;}
+.canvas-wrap:active{cursor:grabbing;}
+.canvas-wrap.connect-mode{cursor:crosshair;}
+svg{display:block;width:100%;height:100%;}
+.sq-g{cursor:pointer;}
+.sq-rect{transition:filter .15s;}
+.sq-g:hover .sq-rect{filter:brightness(1.1) drop-shadow(0 4px 8px rgba(0,0,0,.2));}
+.sq-g.sel .sq-rect{stroke:#fff!important;stroke-width:3px!important;filter:drop-shadow(0 0 12px var(--yellow-dk));}
+.path-line{cursor:pointer; transition: opacity 0.2s;}
+.path-line:hover{opacity:0.7;}
+.player-token{transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);} /* Bouncy tokens */
+
+/* --- HOST EDITOR PANEL --- */
+.editor-panel{position:absolute;top:10px;right:10px;width:280px;background:white;border-radius:12px;padding:15px;box-shadow:0 8px 24px rgba(0,0,0,.15);border:2px solid #eee;display:none;z-index:100;}
+.ep-field{margin-bottom:10px;}
+.ep-lbl{display:block;font-size:.7rem;font-weight:900;color:#888;text-transform:uppercase;margin-bottom:4px;}
+.ep-inp{width:100%;padding:8px;border-radius:6px;border:2px solid #ddd;font-family:'Nunito',sans-serif;outline:none;}
+.ep-inp:focus{border-color:var(--yellow-dk);}
+
+/* --- GAME SIDEBAR --- */
+.game-header{background:linear-gradient(135deg,#1a2e0a,#2d4a10);padding:10px 18px;display:flex;align-items:center;justify-content:space-between;color:white;position:relative;}
+.game-body{display:grid;grid-template-columns:1fr 310px;min-height:0;}
+.sidebar{background:#0d1a08;border-left:2px solid rgba(255,255,255,.08);overflow-y:auto;display:flex;flex-direction:column;color:white;}
+.sb-sec{padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.06);}
+.sq-card{background:rgba(255,255,255,.06);border-radius:12px;border:2px solid rgba(255,255,255,.1);padding:12px;}
+.qcat-hdr{padding:8px;background:rgba(255,255,255,.1);border-radius:8px;font-weight:bold;cursor:pointer;font-size:0.85rem;margin-bottom:5px;}
+.qtask{display:flex;align-items:center;gap:9px;padding:9px 12px;cursor:pointer;background:rgba(255,255,255,.03);border-radius:8px;font-size:0.8rem;margin-bottom:5px;}
+.qtask.ticked{background:rgba(100,200,100,.2); border-left: 3px solid #4caf50;}
+.action-stack button{margin-bottom: 8px; font-size: 0.9rem; padding:10px;}
+
+/* --- XP BAR --- */
+.prog-wrap{position:absolute; bottom:0; left:0; width:100%; height:6px; background:rgba(0,0,0,0.3);}
+.prog-fill{height:100%; background:var(--yellow); width:0%; transition:width 0.4s ease-out;}
+
+/* --- MODALS --- */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:200;align-items:center;justify-content:center;backdrop-filter:blur(4px);}
+.modal-card{background:white;border-radius:20px;padding:30px;max-width:500px;width:100%;text-align:center;max-height:90vh;overflow-y:auto;}
+.fork-choice{padding:15px;margin:10px 0;border-radius:12px;border:3px solid #eee;cursor:pointer;background:#fafafa;font-weight:bold;transition:transform 0.1s;}
+.fork-choice:hover{transform:translateY(-2px);border-color:var(--yellow-dk);}
+
+/* --- HOST QUEST EDITOR --- */
+.qe-tabs{display:flex;gap:5px;margin-bottom:15px;overflow-x:auto;}
+.qe-tab{padding:8px 12px;background:#eee;border-radius:8px;cursor:pointer;font-weight:bold;font-size:0.85rem;}
+.qe-tab.active{background:var(--blue);color:white;}
+.qe-cat{background:#fafafa; border:2px solid #eee; border-radius:10px; padding:10px; margin-bottom:15px; text-align:left;}
+.qe-cat h4{font-family:'Fredoka One'; color:var(--orange-dk); margin-bottom:10px; font-size:1.1rem; text-transform:capitalize;}
+.qe-row{display:flex; gap:5px; margin-bottom:5px; align-items:center;}
+.qe-row input{padding:5px; border:1px solid #ccc; border-radius:4px; font-family:'Nunito'; font-size:0.8rem;}
+
+/* --- OPPORTUNITY CARD --- */
+.opp-card-wrap{background:white;border-radius:22px;overflow:hidden;max-width:380px;width:100%;box-shadow:0 24px 60px rgba(0,0,0,.3);text-align:center;}
+.opp-hdr{background:linear-gradient(135deg,var(--blue-dk),var(--blue));padding:16px;color:white;font-family:'Fredoka One';font-size:1.2rem;}
+.opp-hdr.sb{background:linear-gradient(135deg,var(--orange-dk),#d82b2b);}
+.opp-back{padding:30px;}
+.opp-face{display:none;padding:22px;}
+.opp-face-inner{background:linear-gradient(145deg,#e3f2fd,#bbdefb);border-radius:16px;padding:22px;border:2px solid var(--blue);margin-bottom:15px;}
+.opp-face-inner.sb{background:linear-gradient(145deg,#ffebee,#ffcdd2);border-color:#f44336;}
+@keyframes cardReveal{from{transform:rotateY(90deg) scale(.8);opacity:0;}to{transform:rotateY(0) scale(1);opacity:1;}}
+.revealed{animation:cardReveal .4s ease-out;}
+</style>
+</head>
+<body>
+
+<div id="s-home" class="screen on">
+  <div class="card home-card">
+    <div style="font-size:2.6rem;text-align:center;">🏰</div>
+    <div style="font-family:'Fredoka One';font-size:2rem;text-align:center;color:var(--orange-dk);">2026 Wellness Quest</div>
+    <p style="text-align:center;color:#666;font-size:0.9rem;margin-bottom:20px;">RPG Board Game Engine</p>
+    
+    <div style="display:flex; gap:10px; margin-bottom:16px;">
+      <div style="flex:1;">
+        <label class="lbl">Room Code</label>
+        <input class="inp" id="h-code" placeholder="Enter or Generate" style="text-transform:uppercase; font-weight:bold; letter-spacing:2px;">
+      </div>
+      <div style="display:flex; align-items:flex-end; gap:8px;">
+        <button class="btn-ghost" onclick="document.getElementById('h-code').value = Math.random().toString(36).slice(2,7).toUpperCase();" style="margin:0; padding:11px 15px;" title="Generate New Code">🎲</button>
+        <button class="btn-ghost" id="btn-join" onclick="joinWithCode()" style="margin:0; padding:11px 20px; border-color:var(--blue); color:var(--blue-dk);">Connect</button>
+      </div>
+    </div>
+    
+    <div class="field"><label class="lbl">Your Name</label><input class="inp" id="h-name" placeholder="e.g. Alex"></div>
+    <div style="display:flex; gap:10px; margin-bottom:16px;">
+      <div style="flex:1;">
+        <label class="lbl">Your Token (Emoji)</label>
+        <input class="inp" id="h-emoji" value="🧘" maxlength="2" style="font-size:1.8rem; text-align:center; padding:5px; cursor:text;">
+      </div>
+      <div style="flex:2;">
+        <label class="lbl">Choose Your Guild</label>
+        <select class="inp" id="h-guild" style="padding:13px; font-weight:bold;">
+          <option value="activity">⭐ Freelancer (Mixed)</option>
+          <option value="guardian">🛡️ Guardian (Fitness)</option>
+          <option value="healer">🧘 Healer (Mindfulness)</option>
+          <option value="explorer">🗺️ Explorer (Learning)</option>
+          <option value="connector">🤝 Connector (Social)</option>
+        </select>
+      </div>
+    </div>
+
+    <button class="btn-gold" onclick="startGame()">⚔️ Begin Fresh Quest</button>
+    <button class="btn-ghost" onclick="resumeGame()">🔄 Resume Existing Quest</button>
+    
+    <div style="margin-top:20px; border-top:1px solid #eee; padding-top:15px; text-align:center;">
+      <button class="btn-ghost" onclick="goHost()" style="border-color:var(--orange); color:var(--orange-dk);">🎮 Host Board Builder</button>
+    </div>
+  </div>
+</div>
+
+<div id="s-host" class="screen">
+  <div class="app-hdr">
+    <div style="font-family:'Fredoka One';color:var(--orange-dk);font-size:1.2rem;">🏰 Board Builder</div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <div style="font-weight:900; color:#555; background:#eee; padding:5px 12px; border-radius:20px; letter-spacing:1px; margin-right:10px;">
+        ROOM: <span id="hostCodeBadge" style="color:var(--orange-dk);">XXXXX</span>
+      </div>
+      <button class="btn-sm on" id="btn-move" onclick="setMode('move')">✋ Move</button>
+      <button class="btn-sm" id="btn-conn" onclick="setMode('connect')">🔗 Connect</button>
+      <button class="btn-sm" onclick="addSquare()" style="border-color:var(--blue);color:var(--blue-dk);">➕ Add Square</button>
+      <button class="btn-sm" onclick="openQuestEditor('quests')" style="border-color:var(--purple);color:var(--purple-dk);">📝 Edit Decks</button>
+      <div style="width:1px; height:20px; background:#ddd; margin:0 5px;"></div>
+      <button class="btn-sm" id="btn-save-board" onclick="saveBoardData()" style="color:var(--green-dk);border-color:var(--green);">💾 Save to Cloud</button>
+      <button class="btn-sm" onclick="showScreen('s-home')">Exit</button>
+    </div>
+  </div>
+  <div class="canvas-wrap" id="host-canvas-wrap">
+    <div class="editor-panel" id="editor-panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 style="font-family:'Fredoka One';font-size:1rem;color:#333;" id="ep-title">Edit Square</h3>
+        <button onclick="closeEditor()" style="border:none;background:none;font-size:1.2rem;cursor:pointer;">×</button>
+      </div>
+      <div class="ep-field"><label class="ep-lbl">Face Label</label><input class="ep-inp" id="ep-label" oninput="saveSq()" maxlength="6"></div>
+      <div class="ep-field"><label class="ep-lbl">Desc Name</label><input class="ep-inp" id="ep-name" oninput="saveSq()"></div>
+      <div class="ep-field"><label class="ep-lbl">Type</label>
+        <select class="ep-inp" id="ep-type" onchange="saveSq()">
+          <option value="activity">Activity (Normal)</option>
+          <option value="guardian">Guardian</option>
+          <option value="healer">Healer</option>
+          <option value="explorer">Explorer</option>
+          <option value="connector">Connector</option>
+          <option value="opportunity">Opportunity (Draw)</option>
+          <option value="setback">Setback (Draw)</option>
+          <option value="life">LIFE Milestone</option>
+          <option value="fork">Fork</option>
+          <option value="start">Start</option>
+          <option value="finish">Finish</option>
+        </select>
+      </div>
+      <button class="btn-ghost" onclick="deleteSq()" style="border-color:#f94144; color:#f94144; margin-top:15px;">🗑️ Delete Square</button>
+    </div>
+
+    <svg id="host-svg">
+      <g id="host-track-borders"></g>
+      <g id="host-track-fills"></g>
+      <g id="host-temp-lines"></g>
+      <g id="host-squares"></g>
+    </svg>
+  </div>
+</div>
+
+<div id="s-game" class="screen">
+  <div class="game-header">
+    <div class="prog-wrap"><div class="prog-fill" id="xpBarFill"></div></div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div style="font-size:1.5rem;" id="ghAv">🧘</div>
+      <div id="ghNameBlock">
+        <div id="ghName" style="font-weight:bold;">Player</div>
+        <div style="font-size:0.75rem; color:#aaa;">Room: <span id="gameCodeBadge" style="color:#fff; font-weight:bold;">XXXXX</span></div>
+      </div>
+    </div>
+    <div style="display:flex; gap:15px; align-items:center;">
+      <div title="Current Streak" style="display:flex; align-items:center; gap:5px; background:rgba(0,0,0,0.3); padding:4px 10px; border-radius:12px;">
+        🔥 <span id="ghStreak" style="font-weight:bold; color:var(--orange);">0</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:5px; background:rgba(0,0,0,0.3); padding:4px 10px; border-radius:12px;" id="ghShieldWrap" style="display:none;">
+        🛡️ <span id="ghShield" style="font-weight:bold; color:var(--blue);">0</span>
+      </div>
+      <div style="font-family:'Fredoka One'; font-size:1.2rem; color:#f5e680;" id="ghPts">0 pts</div>
+      <button class="btn-sm" onclick="showScreen('s-home')" style="background:transparent;color:white; border-color:rgba(255,255,255,0.3);">←</button>
+    </div>
+  </div>
+
+  <div class="game-body">
+    <div class="canvas-wrap" id="game-canvas-wrap">
+      <svg id="game-svg">
+        <g id="game-track-borders"></g>
+        <g id="game-track-fills"></g>
+        <g id="game-squares"></g>
+        <g id="game-tokens"></g>
+      </svg>
+    </div>
+
+    <div class="sidebar">
+      <div class="sb-sec" style="padding-bottom:5px; border-bottom:none;">
+         <a href="https://forms.gle/wJA2mukTFaFqNP539" target="_blank" class="btn-gold" style="background:linear-gradient(135deg, var(--blue), var(--blue-dk)); color:white; text-decoration:none; text-align:center; box-shadow:0 4px 0 #01579b; margin-top:0;">📸 Upload Proof</a>
+      </div>
+
+      <div class="sb-sec">
+        <h3 style="color:#f5e680;font-family:'Fredoka One';">📍 Current Square</h3>
+        <div class="sq-card">
+          <div id="sqIco" style="font-size:1.8rem;margin-bottom:5px;">🏁</div>
+          <div id="sqNm" style="font-weight:bold;font-size:1.1rem;margin-bottom:5px;">START</div>
+          <div id="sqDesc" style="font-size:0.8rem;color:#ccc;margin-bottom:10px;">Welcome to the Quest!</div>
+          
+          <div id="sqActionContainer" class="action-stack"></div>
+          
+          <button class="btn-ghost" id="btn-alt-quest" style="display:none;color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.2);" onclick="document.getElementById('altQuestSec').style.display='block'; this.style.display='none';">🔀 Pick an alternative (1/2 Pts)</button>
+        </div>
+      </div>
+
+      <div class="sb-sec" id="altQuestSec" style="display:none;background:rgba(0,0,0,0.2);">
+        <h3 style="color:#fff;font-size:0.9rem;margin-bottom:10px;">📋 Alternative Quests</h3>
+        <p style="font-size:0.75rem; color:#aaa; margin-bottom:10px;">Select from same-guild tasks (Half points).</p>
+        <div id="questLog" style="max-height:250px; overflow-y:auto; margin-bottom:10px;"></div>
+        <button class="btn-gold" style="font-size:0.9rem;" onclick="logQuests()">📜 Log & Advance</button>
+      </div>
+      
+      <div class="sb-sec" style="flex:1;">
+        <h3 style="color:#f5e680;font-family:'Fredoka One';">🏆 Live Leaderboard</h3>
+        <div id="lbList" style="font-size:0.8rem;color:#ccc;margin-top:10px;">Syncing with Cloud...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="questEditorModal">
+  <div class="modal-card" style="max-width:700px; text-align:left;">
+    <h2 style="font-family:'Fredoka One';color:var(--blue-dk);margin-bottom:15px;">📝 Data Editor</h2>
+    <div class="qe-tabs">
+      <div class="qe-tab active" onclick="switchEditorTab('quests', this)">Activity Quests</div>
+      <div class="qe-tab" onclick="switchEditorTab('opps', this)">Opportunities</div>
+      <div class="qe-tab" onclick="switchEditorTab('setbacks', this)">Setbacks</div>
+      <div class="qe-tab" onclick="switchEditorTab('recovery', this)">Recovery Habits</div>
+    </div>
+    <div id="qe-container" style="max-height:50vh; overflow-y:auto; padding-right:10px;"></div>
+    <div style="display:flex; gap:10px; margin-top:20px;">
+      <button class="btn-ghost" onclick="document.getElementById('questEditorModal').style.display='none'">Cancel</button>
+      <button class="btn-gold" style="margin-top:8px;" onclick="saveAllDecks()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="forkModal">
+  <div class="modal-card">
+    <div style="font-size:2.5rem;">🔀</div>
+    <h2 style="font-family:'Fredoka One';color:var(--orange-dk);margin-bottom:15px;">The Path Splits!</h2>
+    <p style="color:#666;font-size:0.9rem;margin-bottom:20px;">Which route will you take?</p>
+    <div id="forkChoices" style="display:flex; flex-direction:column; gap:10px;"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="oppModal">
+  <div class="opp-card-wrap">
+    <div class="opp-hdr" id="oppModalHdr">🃏 Opportunity Card</div>
+    <div class="opp-back" id="oppBack">
+      <div style="font-size:4.5rem;margin-bottom:10px;display:block;" id="oppBackIco">🃏</div>
+      <h3 style="font-family:'Fredoka One';color:var(--blue-dk);margin-bottom:20px;" id="oppBackTtl">Draw your card!</h3>
+      <button class="btn-gold" id="btn-draw-card" onclick="revealCard()">Draw!</button>
+    </div>
+    <div class="opp-face" id="oppFace">
+      <div class="opp-face-inner" id="oppFaceInner">
+        <div id="ocCat" style="font-size:0.7rem;font-weight:900;text-transform:uppercase;color:var(--blue-dk);margin-bottom:10px;">Category</div>
+        <div id="ocIco" style="font-size:3.5rem;margin-bottom:10px;">✨</div>
+        <div id="ocTtl" style="font-family:'Fredoka One';font-size:1.3rem;color:var(--blue-dk);margin-bottom:8px;">Card Title</div>
+        <div id="ocAct" style="font-size:0.9rem;color:#444;font-weight:600;margin-bottom:15px;line-height:1.4;">Complete this action.</div>
+        <div id="ocRew" style="display:inline-block;padding:6px 16px;border-radius:20px;background:#fffbe6;color:#c8980a;border:2px solid #f5c518;font-weight:900;">Reward</div>
+      </div>
+      <button class="btn-gold" id="btn-claim-card" onclick="claimCard()">✓ Apply Effect</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ==========================================
+// 1. DATA, API & CONFIG
+// ==========================================
+
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxT0s4J2YkByhm8O4qeDSFaYA7Ppwl0YfRdSMRVaNLWGQJbRuxNTY2T5j8Zc32kj0tZ/exec'; 
+
+let GAME_CODE = ''; 
+let G = null; 
+let PLAYERS = {}; 
+let squares = [];
+let connections = [];
+let selSqId = null; 
+let TICKED = {};
+let CURRENT_DRAWN_TASK = null; 
+let CURRENT_CARD = null;
+let CARD_TYPE = null; // 'opp' or 'setback'
+let CURRENT_EDITOR_TAB = 'quests';
+
+const SW = 56; const SH = 56; const SOFF = 28; 
+
+const TYPE_COLORS = {
+  start:       { f:'#cb5b4c', s:'#a64639', t:'🏁', l:'#cb5b4c' }, 
+  activity:    { f:'#fdba75', s:'#e09953', t:'⭐', l:'#fdba75' }, 
+  opportunity: { f:'#27d7d1', s:'#1abeb8', t:'🃏', l:'#27d7d1' },
+  guardian:    { f:'#292477', s:'#1c1854', t:'🛡️', l:'#292477' }, 
+  healer:      { f:'#8fe3ff', s:'#6abddd', t:'🧘', l:'#8fe3ff' },
+  explorer:    { f:'#b8ff3d', s:'#9add29', t:'🗺️', l:'#b8ff3d' }, 
+  connector:   { f:'#fb7185', s:'#d9586b', t:'🤝', l:'#fb7185' },
+  life:        { f:'#90be6d', s:'#729d52', t:'🌟', l:'#90be6d' }, 
+  setback:     { f:'#f94144', s:'#d03134', t:'⚡', l:'#f94144' },
+  fork:        { f:'#ffffff', s:'#dddddd', t:'🔀', l:'#ffffff' }, 
+  finish:      { f:'#ffd447', s:'#d9b02a', t:'🏆', l:'#ffd447' }
+};
+
+const GUILD_ICONS = { activity: '⭐', guardian: '🛡️', healer: '🧘', explorer: '🗺️', connector: '🤝' };
+
+let MASTER_QUESTS = {
+  activity: [ {name:'10-Min Walk', icon:'🚶', pts:10}, {name:'Healthy Meal', icon:'🥗', pts:15}, {name:'Eat a Veggie Meal', icon:'🥦', pts:15}, {name:'Healthy Snack Photo', icon:'🍎', pts:10}, {name:'Early Bird Start', icon:'🌅', pts:10}, {name:'Free Space (Bonus!)', icon:'🎁', pts:5} ],
+  guardian: [ {name:'30-min Workout', icon:'🏋️', pts:15}, {name:'10k Steps', icon:'👟', pts:20}, {name:'10-min Stretch Break', icon:'🤸', pts:10}, {name:'Take the Stairs', icon:'🧗', pts:15}, {name:'Stand Up During Meeting', icon:'🧍', pts:5} ],
+  healer:   [ {name:'Drink 2L Water', icon:'💧', pts:5}, {name:'5-min Meditation', icon:'🧘', pts:10}, {name:'No-Screens Lunch', icon:'📵', pts:15}, {name:'10-min Rest / Nap', icon:'😴', pts:10} ],
+  explorer: [ {name:'Clean Workspace', icon:'🧹', pts:5}, {name:'Read Health Book', icon:'📚', pts:10}, {name:'Read 10 Pages', icon:'📖', pts:10}, {name:'Listen to New Podcast', icon:'🎧', pts:10}, {name:'Learn a New Skill', icon:'💡', pts:15}, {name:'Watch a TED Talk', icon:'📺', pts:15} ],
+  connector:[ {name:'Shout-Out to Peer', icon:'📣', pts:5}, {name:'Coffee Chat', icon:'☕', pts:15}, {name:'Share Pet/Plant Photo', icon:'🐶', pts:5}, {name:'Post a Healthy Recipe', icon:'🍲', pts:10}, {name:'Share Productivity Tip', icon:'📝', pts:5}, {name:'Non-Work Chat', icon:'💬', pts:10}, {name:'Compliment a Stranger', icon:'👋', pts:10} ]
+};
+
+let OPPORTUNITY_DECK = [
+  {cat: "Movement", ico: "🌿", ttl: "Fresh Air Reset", act: "Take a 10-minute walk outside.", pts: 5, mv: 2},
+  {cat: "Hydration", ico: "💧", ttl: "Hydration Boost", act: "Drink 2 extra glasses of water.", pts: 5, mv: 1},
+  {cat: "Big!", ico: "🏆", ttl: "Wellness Jackpot", act: "Completed an extra workout!", pts: 20, mv: 3}
+];
+
+let SETBACK_DECK = [
+  {cat: "Fatigue", ico: "🥱", ttl: "Poor Sleep", act: "Missed your sleep goal.", mv: 1},
+  {cat: "Diet", ico: "🍩", ttl: "Sugar Crash", act: "Ate too much junk food.", mv: 2},
+  {cat: "Inertia", ico: "🛋️", ttl: "Couch Potato", act: "Skipped your workout.", mv: 1}
+];
+
+let RECOVERY_HABITS = [
+  {name: "Drink 1 glass of water immediately", pts: 5},
+  {name: "Take 10 deep breaths right now", pts: 5},
+  {name: "Stand up and stretch for 1 minute", pts: 5},
+  {name: "Write down 1 thing you are grateful for", pts: 5},
+  {name: "Do 5 squats or jumping jacks", pts: 5},
+  {name: "Roll your shoulders back 10 times", pts: 5},
+  {name: "Rest your eyes away from screens for 2 minutes", pts: 5},
+  {name: "Tidy 1 thing in your immediate workspace", pts: 5}
+];
+
+function initDefaultBoard() {
+  squares = []; connections = [];
+  let curX = 100, curY = 100, dir = 1; 
+  for(let i=0; i<60; i++) {
+    let type = (i===0)?'start':(i===59)?'finish':(i%15===0)?'life':(i%8===0)?'opportunity':(i%11===0)?'setback':'activity';
+    let label = (i===0)?'GO':(i===59)?'WIN':(i+1).toString();
+    squares.push({id: i, n: i+1, x: curX, y: curY, type: type, name: `Square ${i+1}`, label: label});
+    if(i < 59) connections.push({from: i, to: i+1}); 
+    if(i > 0 && (i+1) % 10 === 0) { curY += 90; dir *= -1; } else { curX += 80 * dir; }
+  }
+}
+
+// ==========================================
+// 2. REAL-TIME CLOUD SYNC & SAVE
+// ==========================================
+async function syncRoom() {
+  // Only sync if we are actively in a room and not on the home screen
+  if(!GAME_CODE || document.getElementById('s-home').classList.contains('on')) return;
+  
+  // Check if we are currently using the Host Board Builder
+  const isHostScreen = document.getElementById('s-host').classList.contains('on');
+
+  try {
+    const res = await fetch(SCRIPT_URL + '?gameCode=' + GAME_CODE);
+    const data = await res.json();
+    
+    // Always update players quietly in the background so the host can see people moving
+    if(data.players) PLAYERS = data.players;
+    
+    // 🛑 THE FIX: Only overwrite the board with cloud data if we are NOT in the Host Builder!
+    if(!isHostScreen && data.board && (JSON.stringify(squares) !== JSON.stringify(data.board.squares))) { 
+      squares = data.board.squares; 
+      connections = data.board.connections; 
+      if(data.board.masterQuests) MASTER_QUESTS = data.board.masterQuests;
+      if(data.board.oppDeck) OPPORTUNITY_DECK = data.board.oppDeck;
+      if(data.board.sbDeck) SETBACK_DECK = data.board.sbDeck;
+      if(data.board.recDeck) RECOVERY_HABITS = data.board.recDeck;
+      renderCanvas(false);
+    }
+    
+    // Always refresh tokens to show live movement
+    renderGameTokens(); 
+    renderLeaderboard();
+  } catch(e) {
+    // Silently fail if sync skips a beat
+  }
+}
+// Start the heartbeat: Syncs the shared board every 2.5 seconds
+setInterval(syncRoom, 2500); 
+
+async function joinWithCode() {
+  const code = document.getElementById('h-code').value.trim().toUpperCase();
+  if(!code) return alert("Please enter a Room Code!");
+  GAME_CODE = code; const btn = document.getElementById('btn-join');
+  btn.textContent = "Connecting..."; btn.disabled = true;
+  try {
+    const res = await fetch(SCRIPT_URL + '?gameCode=' + GAME_CODE); const data = await res.json();
+    if(data.board) { 
+      squares = data.board.squares; connections = data.board.connections; 
+      if(data.board.masterQuests) MASTER_QUESTS = data.board.masterQuests;
+      if(data.board.oppDeck) OPPORTUNITY_DECK = data.board.oppDeck;
+      if(data.board.sbDeck) SETBACK_DECK = data.board.sbDeck;
+      if(data.board.recDeck) RECOVERY_HABITS = data.board.recDeck;
+    } else { initDefaultBoard(); }
+    if(data.players) PLAYERS = data.players;
+    alert(`Linked to Room: ${GAME_CODE}!`);
+  } catch(e) { console.error(e); alert("Failed Cloud Sync. Running locally."); initDefaultBoard(); }
+  btn.textContent = "Connect"; btn.disabled = false;
+}
+
+function savePlayer() { 
+  localStorage.setItem('wq26_my_save', JSON.stringify({G, GAME_CODE})); 
+  PLAYERS[G.id] = G; 
+  renderGameTokens(); 
+  
+  // Force the data through without waiting for Google's security handshake
+  fetch(SCRIPT_URL, { 
+    method: 'POST', 
+    mode: 'no-cors', 
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'updatePlayer', gameCode: GAME_CODE, player: G }) 
+  }).catch(e => console.log("Silent save error bypassed.")); 
+}
+
+async function saveBoardData() {
+  if(!GAME_CODE) return; 
+  const btn = document.getElementById('btn-save-board'); 
+  btn.textContent = "Saving..."; 
+  btn.disabled = true;
+  
+  localStorage.setItem(`wq26_board_${GAME_CODE}`, JSON.stringify({squares, connections, MASTER_QUESTS, OPPORTUNITY_DECK, SETBACK_DECK, RECOVERY_HABITS}));
+  
+  fetch(SCRIPT_URL, { 
+    method: 'POST', 
+    mode: 'no-cors',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify({ action: 'saveBoard', gameCode: GAME_CODE, squares, connections, masterQuests: MASTER_QUESTS, oppDeck: OPPORTUNITY_DECK, sbDeck: SETBACK_DECK, recDeck: RECOVERY_HABITS }) 
+  }).then(() => {
+    btn.textContent = "💾 Save to Cloud"; 
+    btn.disabled = false;
+  }).catch(e => {
+    btn.textContent = "💾 Save to Cloud"; 
+    btn.disabled = false;
+  });
+}
+
+// ==========================================
+// 3. START GAME & RENDER
+// ==========================================
+function startGame() {
+  if(!GAME_CODE) { GAME_CODE = Math.random().toString(36).slice(2,7).toUpperCase(); initDefaultBoard(); }
+  const name = document.getElementById('h-name').value.trim() || 'Adventurer';
+  const emoji = document.getElementById('h-emoji').value.trim() || '🧘'; 
+  const guild = document.getElementById('h-guild').value;
+  G = { id: Math.random().toString(36).slice(2,7).toUpperCase(), name: name, avatar: emoji, pts: 0, pos: 0, streak: 0, shields: 0, skipNext: false, guild: guild };
+  savePlayer(); launchGame();
+}
+
+async function resumeGame() {
+  const saved = localStorage.getItem('wq26_my_save');
+  if (saved) {
+    const data = JSON.parse(saved); 
+    G = data.G; 
+    GAME_CODE = data.GAME_CODE;
+    
+    // Restore defaults
+    G.streak = G.streak || 0; 
+    G.shields = G.shields || 0; 
+    G.skipNext = G.skipNext || false; 
+    G.guild = G.guild || 'activity';
+
+    // 1. Fetch the correct board BEFORE launching to prevent undefined square errors
+    try {
+      const res = await fetch(SCRIPT_URL + '?gameCode=' + GAME_CODE);
+      const cloudData = await res.json();
+      
+      if(cloudData.board) {
+        squares = cloudData.board.squares;
+        connections = cloudData.board.connections;
+        if(cloudData.board.masterQuests) MASTER_QUESTS = cloudData.board.masterQuests;
+        if(cloudData.board.oppDeck) OPPORTUNITY_DECK = cloudData.board.oppDeck;
+        if(cloudData.board.sbDeck) SETBACK_DECK = cloudData.board.sbDeck;
+        if(cloudData.board.recDeck) RECOVERY_HABITS = cloudData.board.recDeck;
+      } else if (squares.length === 0) {
+        initDefaultBoard();
+      }
+      
+      if(cloudData.players) PLAYERS = cloudData.players;
+    } catch(e) {
+      console.warn("Cloud sync failed. Using local.");
+      if(squares.length === 0) initDefaultBoard();
+    }
+
+    // 2. Safety Check: If the host deleted the square the player was on, move them to Start
+    if(!squares.find(s => s.id === G.pos)) {
+      G.pos = squares.length > 0 ? squares[0].id : 0;
+    }
+
+    // 3. Re-register the player to the active room and launch
+    savePlayer();
+    launchGame();
+    
+  } else { 
+    alert('No saved game found.'); 
+  }
+}
+
+function launchGame() {
+  showScreen('s-game'); renderCanvas(false); updateSidebar();
+  document.getElementById('gameCodeBadge').textContent = GAME_CODE; document.getElementById('ghAv').textContent = G.avatar; 
+  renderLeaderboard(); updateStatsUI();
+}
+
+function updateStatsUI() {
+  document.getElementById('ghPts').textContent = `${G.pts} pts`;
+  document.getElementById('ghStreak').textContent = G.streak;
+  
+  let level = Math.floor(G.pts / 100) + 1;
+  let progress = (G.pts % 100);
+  
+  let gIco = GUILD_ICONS[G.guild] || '⭐';
+  document.getElementById('ghName').innerHTML = `${G.name} <span style="font-size:0.85rem; color:#aaa;" title="Guild">${gIco}</span> <span id="ghLevel" style="font-size:0.7rem; background:rgba(255,255,255,0.2); padding:2px 6px; border-radius:10px;">Lv ${level}</span>`;
+  document.getElementById('xpBarFill').style.width = `${progress}%`;
+
+  const sw = document.getElementById('ghShieldWrap');
+  if(G.shields > 0) { sw.style.display = 'flex'; document.getElementById('ghShield').textContent = G.shields; } 
+  else { sw.style.display = 'none'; }
+}
+
+function incrementStreak() {
+  G.streak++;
+  if (G.streak > 0 && G.streak % 3 === 0) {
+    G.pts += 15;
+    alert("🔥 Streak Bonus! +15 Points!");
+  }
+  updateStatsUI();
+}
+
+function renderCanvas(isHost) {
+  try {
+    const borders = document.getElementById(isHost ? 'host-track-borders' : 'game-track-borders');
+    const fills = document.getElementById(isHost ? 'host-track-fills' : 'game-track-fills');
+    const sqL = document.getElementById(isHost ? 'host-squares' : 'game-squares');
+    if(!sqL || !borders || !fills) return; 
+    let bordersHTML = '', fillsHTML = '';
+    connections.forEach((c, idx) => {
+      const a = squares.find(s=>s.id===c.from), b = squares.find(s=>s.id===c.to);
+      if(a && b) {
+        const col = TYPE_COLORS[b.type] ? TYPE_COLORS[b.type].l : '#fdba75';
+        bordersHTML += `<path d="M${a.x+SOFF},${a.y+SOFF} L${b.x+SOFF},${b.y+SOFF}" stroke="rgba(0,0,0,0.15)" stroke-width="54" stroke-linecap="round" class="path-line" onclick="${isHost ? `deleteConn(${idx})` : ''}"/>`;
+        fillsHTML += `<path d="M${a.x+SOFF},${a.y+SOFF} L${b.x+SOFF},${b.y+SOFF}" stroke="${col}" stroke-width="46" stroke-linecap="round" style="pointer-events:none;"/>`;
+      }
+    });
+    borders.innerHTML = bordersHTML; fills.innerHTML = fillsHTML; sqL.innerHTML = '';
+    squares.forEach(sq => {
+      const col = TYPE_COLORS[sq.type] || TYPE_COLORS['activity'];
+      const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class', `sq-g ${selSqId===sq.id ? 'sel' : ''}`); g.setAttribute('data-id', sq.id);
+      let txtCol = ['start', 'guardian', 'connector', 'setback'].includes(sq.type) ? '#fff' : '#333';
+      let labelText = sq.label !== undefined ? sq.label : (sq.id+1);
+      g.innerHTML = `<rect x="${sq.x}" y="${sq.y}" width="${SW}" height="${SH}" rx="6" fill="${col.f}" stroke="rgba(0,0,0,0.15)" stroke-width="2"/><text x="${sq.x+SOFF}" y="${sq.y+34}" text-anchor="middle" font-weight="900" font-size="13" fill="${txtCol}">${labelText}</text>`;
+      sqL.appendChild(g);
+    });
+    if(!isHost) renderGameTokens();
+  } catch(err) {}
+}
+
+function renderGameTokens() {
+  const tl = document.getElementById('game-tokens'); if(!tl) return; 
+  tl.innerHTML = '';
+  
+  // Track how many players are on each square so we can fan them out!
+  let squareOccupancy = {};
+
+  Object.values(PLAYERS).forEach(p => {
+    const sq = squares.find(s=>s.id === p.pos);
+    if(sq) {
+      // Dynamic scattering logic
+      squareOccupancy[p.pos] = (squareOccupancy[p.pos] || 0) + 1;
+      let count = squareOccupancy[p.pos];
+      
+      // If multiple players share a tile, offset them in a circle
+      let offsetX = 0; let offsetY = 0;
+      if (count > 1) {
+         let angle = (count - 1) * (Math.PI / 2.5); // Spread radially
+         offsetX = Math.cos(angle) * 12;
+         offsetY = Math.sin(angle) * 12;
+      }
+
+      const g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class', 'player-token');
+      // Apply offset here so avatars don't stack directly on top of each other
+      g.setAttribute('transform', `translate(${offsetX}, ${offsetY})`);
+      
+      g.innerHTML = `<circle cx="${sq.x+SOFF}" cy="${sq.y+6}" r="14" fill="white" stroke="#333" stroke-width="2"/><text x="${sq.x+SOFF}" y="${sq.y+12}" text-anchor="middle" font-size="16">${p.avatar}</text>`;
+      tl.appendChild(g);
+    }
+  });
+}
+
+function renderLeaderboard() {
+  const lbList = document.getElementById('lbList'); if(!lbList) return;
+  const all = Object.values(PLAYERS).sort((a,b)=>b.pts-a.pts);
+  lbList.innerHTML = all.map(p => {
+    let pG = GUILD_ICONS[p.guild] || '⭐';
+    return `<div style="padding:8px; border-bottom:1px solid rgba(255,255,255,0.1); display:flex; align-items:center; gap:10px;">
+       <span style="font-size:1.2rem;">${p.avatar}</span>
+       <div><div style="font-weight:bold; color:#fff;">${p.name} ${pG} ${p.id===G?.id?'(You)':''} <span style="font-size:0.7rem;color:var(--orange)">🔥${p.streak||0}</span></div><div style="font-size:0.7rem; color:#aaa;">Square ${p.pos+1} • ${p.pts} pts</div></div>
+     </div>`;
+  }).join('');
+}
+
+// ==========================================
+// 4. EDITOR MODAL FOR ALL DECKS
+// ==========================================
+function openQuestEditor(tab) {
+  document.getElementById('questEditorModal').style.display = 'flex';
+  document.querySelectorAll('.qe-tab').forEach(t => t.classList.remove('active'));
+  document.querySelector(`.qe-tab[onclick*="'${tab}'"]`).classList.add('active');
+  switchEditorTab(tab);
+}
+
+function switchEditorTab(tabName) {
+  CURRENT_EDITOR_TAB = tabName;
+  const c = document.getElementById('qe-container'); c.innerHTML = '';
+  
+  if(tabName === 'quests') {
+    Object.keys(MASTER_QUESTS).forEach(cat => {
+      let html = `<div class="qe-cat"><h4>${cat} Quests</h4><div id="qe-list-${cat}">`;
+      MASTER_QUESTS[cat].forEach((q, i) => {
+        html += `<div class="qe-row"><input type="text" value="${q.icon}" style="width:35px;" id="q-ico-${cat}-${i}"><input type="text" value="${q.name}" style="flex:1;" id="q-nm-${cat}-${i}"><input type="number" value="${q.pts}" style="width:50px;" id="q-pts-${cat}-${i}"><button class="btn-sm" style="color:red;" onclick="delItem('MASTER_QUESTS', '${cat}', ${i})">X</button></div>`;
+      });
+      c.innerHTML += html + `</div><button class="btn-sm" onclick="addItem('MASTER_QUESTS', '${cat}')">+ Add</button></div>`;
+    });
+  } else if (tabName === 'opps' || tabName === 'setbacks') {
+    let arr = tabName === 'opps' ? OPPORTUNITY_DECK : SETBACK_DECK;
+    let html = `<div class="qe-cat"><h4>${tabName === 'opps' ? 'Opportunity Cards' : 'Setback Cards'}</h4><div id="qe-list-cards">`;
+    arr.forEach((q, i) => {
+      html += `<div class="qe-row" style="flex-wrap:wrap; background:#fff; padding:5px; border-radius:5px;">
+        <input type="text" value="${q.ico}" style="width:35px;" id="c-ico-${i}" title="Icon">
+        <input type="text" value="${q.cat}" style="width:90px;" id="c-cat-${i}" title="Category">
+        <input type="text" value="${q.ttl}" style="flex:1; min-width:120px;" id="c-ttl-${i}" title="Title">
+        <input type="text" value="${q.act}" style="width:100%; margin-top:5px;" id="c-act-${i}" title="Action/Description">
+        <div style="width:100%; display:flex; gap:5px; margin-top:5px;">
+          Moves: <input type="number" value="${q.mv||1}" style="width:50px;" id="c-mv-${i}">
+          Pts: <input type="number" value="${q.pts||0}" style="width:50px;" id="c-pts-${i}">
+          <button class="btn-sm" style="color:red; margin-left:auto;" onclick="delItem('${tabName}', null, ${i})">Delete</button>
+        </div>
+      </div>`;
+    });
+    c.innerHTML += html + `</div><button class="btn-sm" onclick="addItem('${tabName}')">+ Add Card</button></div>`;
+  } else if (tabName === 'recovery') {
+    let html = `<div class="qe-cat"><h4>Recovery Habits</h4><div id="qe-list-rec">`;
+    RECOVERY_HABITS.forEach((q, i) => {
+      html += `<div class="qe-row"><input type="text" value="${q.name}" style="flex:1;" id="r-nm-${i}"><input type="number" value="${q.pts}" style="width:50px;" id="r-pts-${i}"><button class="btn-sm" style="color:red;" onclick="delItem('recovery', null, ${i})">X</button></div>`;
+    });
+    c.innerHTML += html + `</div><button class="btn-sm" onclick="addItem('recovery')">+ Add Habit</button></div>`;
+  }
+}
+
+function flushEditorSaves() {
+  if (CURRENT_EDITOR_TAB === 'quests') {
+    Object.keys(MASTER_QUESTS).forEach(cat => {
+      MASTER_QUESTS[cat].forEach((q, i) => {
+        let ico = document.getElementById(`q-ico-${cat}-${i}`), nm = document.getElementById(`q-nm-${cat}-${i}`), pts = document.getElementById(`q-pts-${cat}-${i}`);
+        if(ico && nm && pts) MASTER_QUESTS[cat][i] = { icon: ico.value, name: nm.value, pts: parseInt(pts.value)||0 };
+      });
+    });
+  } else if (CURRENT_EDITOR_TAB === 'opps' || CURRENT_EDITOR_TAB === 'setbacks') {
+    let arr = CURRENT_EDITOR_TAB === 'opps' ? OPPORTUNITY_DECK : SETBACK_DECK;
+    arr.forEach((q, i) => {
+      let ico = document.getElementById(`c-ico-${i}`), cat = document.getElementById(`c-cat-${i}`), ttl = document.getElementById(`c-ttl-${i}`), act = document.getElementById(`c-act-${i}`), mv = document.getElementById(`c-mv-${i}`), pts = document.getElementById(`c-pts-${i}`);
+      if(ico) arr[i] = { ico: ico.value, cat: cat.value, ttl: ttl.value, act: act.value, mv: parseInt(mv.value)||0, pts: parseInt(pts.value)||0 };
+    });
+  } else if (CURRENT_EDITOR_TAB === 'recovery') {
+    RECOVERY_HABITS.forEach((q, i) => {
+      let nm = document.getElementById(`r-nm-${i}`), pts = document.getElementById(`r-pts-${i}`);
+      if(nm) RECOVERY_HABITS[i] = { name: nm.value, pts: parseInt(pts.value)||0 };
+    });
+  }
+}
+
+function saveAllDecks() { flushEditorSaves(); document.getElementById('questEditorModal').style.display = 'none'; saveBoardData(); }
+function delItem(type, cat, idx) { flushEditorSaves(); if(type==='MASTER_QUESTS') MASTER_QUESTS[cat].splice(idx,1); else if(type==='opps') OPPORTUNITY_DECK.splice(idx,1); else if(type==='setbacks') SETBACK_DECK.splice(idx,1); else if(type==='recovery') RECOVERY_HABITS.splice(idx,1); switchEditorTab(CURRENT_EDITOR_TAB); }
+function addItem(type, cat) { flushEditorSaves(); if(type==='MASTER_QUESTS') MASTER_QUESTS[cat].push({name:"New", icon:"⭐", pts:10}); else if(type==='opps') OPPORTUNITY_DECK.push({cat:"New", ico:"⭐", ttl:"Title", act:"Action", mv:1, pts:0}); else if(type==='setbacks') SETBACK_DECK.push({cat:"New", ico:"⚡", ttl:"Title", act:"Action", mv:1, pts:0}); else if(type==='recovery') RECOVERY_HABITS.push({name:"New Habit", pts:5}); switchEditorTab(CURRENT_EDITOR_TAB); }
+
+// ==========================================
+// 5. GAME MECHANICS & SIDEBAR LOGIC
+// ==========================================
+function buildAltQuests(filterCategory) {
+  const container = document.getElementById('questLog'); container.innerHTML = ''; TICKED = {};
+  if (!MASTER_QUESTS[filterCategory]) return;
+  TICKED[filterCategory] = new Set();
+  
+  let html = `<div style="display:flex; flex-direction:column;">`;
+  MASTER_QUESTS[filterCategory].forEach((t, i) => { 
+    let halfPts = Math.ceil(t.pts / 2);
+    html += `<div class="qtask" id="qt-${filterCategory}-${i}" onclick="toggleQuest('${filterCategory}', ${i})"><span>${t.icon}</span> <span style="flex:1;">${t.name}</span> <strong>+${halfPts} pts</strong></div>`; 
+  });
+  container.innerHTML = html + `</div>`;
+}
+
+function toggleQuest(cat, idx) {
+  const row = document.getElementById(`qt-${cat}-${idx}`);
+  if(TICKED[cat].has(idx)) { TICKED[cat].delete(idx); row.classList.remove('ticked'); } 
+  else { TICKED[cat].add(idx); row.classList.add('ticked'); }
+}
+
+function logQuests() {
+  let ptsEarned = 0; 
+  Object.entries(TICKED).forEach(([cat, set]) => { 
+    set.forEach(i => ptsEarned += Math.ceil(MASTER_QUESTS[cat][i].pts / 2)); 
+  });
+  if(ptsEarned === 0) return alert("Select at least one alternative task!");
+  
+  G.pts += ptsEarned; 
+  document.getElementById('altQuestSec').style.display='none'; 
+  incrementStreak();
+  advancePlayer(Math.max(1, Math.floor(ptsEarned / 10)));
+}
+
+function updateSidebar() {
+  const sq = squares.find(s=>s.id === G.pos);
+  updateStatsUI();
+  
+  const actContainer = document.getElementById('sqActionContainer');
+  actContainer.innerHTML = '';
+  
+  const btnAlt = document.getElementById('btn-alt-quest');
+  const altSec = document.getElementById('altQuestSec');
+  btnAlt.style.display = 'none'; altSec.style.display = 'none';
+  
+  const safeType = TYPE_COLORS[sq.type] ? sq.type : 'activity';
+
+  // SKIP TURN LOGIC
+  if (G.skipNext) {
+    document.getElementById('sqNm').textContent = "Resting";
+    document.getElementById('sqIco').textContent = "😴";
+    document.getElementById('sqDesc').textContent = "You skipped a turn to recover from a setback.";
+    actContainer.innerHTML = `<button class="btn-gold" onclick="G.skipNext=false; advancePlayer(1);">✓ End Rest & Move Forward</button>`;
+    return;
+  }
+
+  if(['activity', 'guardian', 'healer', 'explorer', 'connector'].includes(safeType)) {
+    // If square is generic 'activity', map it to the player's chosen guild (or fallback to activity)
+    let poolKey = safeType === 'activity' ? (G.guild || 'activity') : safeType;
+    const pool = MASTER_QUESTS[poolKey] || MASTER_QUESTS['activity'];
+    
+    if(pool && pool.length > 0) {
+      CURRENT_DRAWN_TASK = pool[Math.floor(Math.random() * pool.length)];
+      document.getElementById('sqNm').textContent = CURRENT_DRAWN_TASK.name;
+      document.getElementById('sqIco').textContent = CURRENT_DRAWN_TASK.icon;
+      document.getElementById('sqDesc').textContent = "Complete this task as written, or pick an alternative.";
+      
+      actContainer.innerHTML = `<button class="btn-gold" onclick="completeStandardTask()">✓ Complete Task (+${CURRENT_DRAWN_TASK.pts} pts)</button>`;
+    }
+    btnAlt.style.display = 'block';
+    buildAltQuests(poolKey); 
+
+  } else if (safeType === 'life') {
+    document.getElementById('sqNm').textContent = "LIFE Milestone!";
+    document.getElementById('sqIco').textContent = TYPE_COLORS.life.t;
+    document.getElementById('sqDesc').textContent = "You reached a LIFE tile! Choose your reward:";
+    actContainer.innerHTML = `
+      <button class="btn-gold" onclick="claimLife('move')">🚀 Move +2 Spaces</button>
+      <button class="btn-gold" onclick="claimLife('shield')" style="background:linear-gradient(135deg,#01579b,#29b6f6);">🛡️ Gain Setback Shield</button>
+      <button class="btn-gold" onclick="claimLife('pts')" style="background:linear-gradient(135deg,#c8980a,#f5c518);color:#333;">⭐ Gain +20 Points</button>
+    `;
+
+  } else if (safeType === 'setback') {
+    document.getElementById('sqNm').textContent = "Setback Ahead!";
+    document.getElementById('sqIco').textContent = TYPE_COLORS.setback.t;
+    
+    if (G.shields > 0) {
+      document.getElementById('sqDesc').textContent = "Your shield absorbed the setback! Your streak is safe.";
+      actContainer.innerHTML = `<button class="btn-gold" onclick="G.shields--; updateStatsUI(); advancePlayer(1);">🛡️ Consume Shield & Continue</button>`;
+    } else {
+      document.getElementById('sqDesc').textContent = "Draw a Setback Card to see what happened.";
+      actContainer.innerHTML = `<button class="btn-gold" style="background:linear-gradient(135deg,#bf360c,#f94144);" onclick="openDeck('setback')">🃏 Draw Setback Card</button>`;
+    }
+
+  } else if (safeType === 'opportunity') {
+    document.getElementById('sqNm').textContent = "Opportunity";
+    document.getElementById('sqIco').textContent = TYPE_COLORS.opportunity.t;
+    document.getElementById('sqDesc').textContent = "Draw an Opportunity Card for a surprise effect!";
+    actContainer.innerHTML = `<button class="btn-gold" style="background:linear-gradient(135deg,#01579b,#29b6f6);" onclick="openDeck('opp')">🃏 Draw Card</button>`;
+
+  } else if (safeType === 'start') {
+    document.getElementById('sqNm').textContent = "START";
+    document.getElementById('sqIco').textContent = TYPE_COLORS.start.t;
+    document.getElementById('sqDesc').textContent = "Ready to begin? Take your first step!";
+    actContainer.innerHTML = `<button class="btn-gold" onclick="advancePlayer(1)">🚀 Begin Journey</button>`;
+
+  } else if (safeType === 'finish') {
+    document.getElementById('sqNm').textContent = "FINISH!";
+    document.getElementById('sqIco').textContent = TYPE_COLORS.finish.t;
+    document.getElementById('sqDesc').textContent = "You've completed the Wellness Quest!";
+  }
+}
+
+window.completeStandardTask = function() {
+  document.getElementById('sqActionContainer').innerHTML = `<button class="btn-ghost" disabled>Completed!</button>`;
+  G.pts += CURRENT_DRAWN_TASK.pts;
+  incrementStreak();
+  advancePlayer(Math.max(1, Math.floor(CURRENT_DRAWN_TASK.pts / 20)));
+};
+
+window.claimLife = function(type) {
+  document.getElementById('sqActionContainer').innerHTML = `<button class="btn-ghost" disabled>Claimed!</button>`;
+  if(type === 'move') { advancePlayer(2); }
+  else if(type === 'shield') { G.shields++; updateStatsUI(); advancePlayer(1); }
+  else if(type === 'pts') { G.pts += 20; updateStatsUI(); advancePlayer(1); }
+};
+
+// ==========================================
+// MOVEMENT & PATHING
+// ==========================================
+function advancePlayer(spaces) {
+  if (spaces <= 0) { finalizeMove(); return; }
+  let options = connections.filter(c => c.from === G.pos);
+  if (options.length === 0) { finalizeMove(); return; }
+  
+  if (options.length === 1) {
+    G.pos = options[0].to; renderGameTokens(); 
+    setTimeout(() => { advancePlayer(spaces - 1); }, 300);
+  } else { showDynamicFork(options, spaces, true); }
+}
+
+function moveBackward(spaces) {
+  if (spaces <= 0) { finalizeMove(); return; }
+  let options = connections.filter(c => c.to === G.pos);
+  if (options.length === 0) { finalizeMove(); return; } 
+  
+  if (options.length === 1) {
+    G.pos = options[0].from; renderGameTokens(); 
+    setTimeout(() => { moveBackward(spaces - 1); }, 300);
+  } else { showDynamicFork(options, spaces, false); }
+}
+
+function finalizeMove() { updateSidebar(); savePlayer(); }
+
+function showDynamicFork(options, remainingSpaces, isForward) {
+  const choices = document.getElementById('forkChoices');
+  choices.innerHTML = options.map(opt => {
+    const sqId = isForward ? opt.to : opt.from;
+    const sq = squares.find(s => s.id === sqId);
+    let pathName = sq.type.charAt(0).toUpperCase() + sq.type.slice(1) + " Path";
+    return `<div class="fork-choice" onclick="resolveFork(${sq.id}, ${remainingSpaces}, ${isForward})" style="border-color:${TYPE_COLORS[sq.type]?.f || '#ccc'}; display:flex; align-items:center; gap:15px; text-align:left;">
+              <div style="font-size:2.5rem; background:${TYPE_COLORS[sq.type]?.f || '#ccc'}; width:60px; height:60px; display:flex; align-items:center; justify-content:center; border-radius:12px; color:white;">
+                ${TYPE_COLORS[sq.type]?.t || '👉'}
+              </div>
+              <div>
+                <div style="font-size:1.2rem; color:${TYPE_COLORS[sq.type]?.f || '#333'}">${pathName}</div>
+                <div style="font-size:0.85rem; color:#888;">Next: ${sq.name}</div>
+              </div>
+            </div>`;
+  }).join('');
+  document.getElementById('forkModal').style.display = 'flex';
+}
+window.resolveFork = function(chosenId, remainingSpaces, isForward) { 
+  document.getElementById('forkModal').style.display = 'none'; 
+  G.pos = chosenId; renderGameTokens(); 
+  setTimeout(() => isForward ? advancePlayer(remainingSpaces - 1) : moveBackward(remainingSpaces - 1), 300); 
+}
+
+// ==========================================
+// DECK DRAW MECHANICS
+// ==========================================
+window.openDeck = function(type) {
+  CARD_TYPE = type;
+  document.getElementById('oppModalHdr').className = type === 'setback' ? 'opp-hdr sb' : 'opp-hdr';
+  document.getElementById('oppModalHdr').textContent = type === 'setback' ? '⚡ Setback Card' : '🃏 Opportunity Card';
+  document.getElementById('oppBackIco').textContent = type === 'setback' ? '⚡' : '🃏';
+  document.getElementById('btn-draw-card').style.background = type === 'setback' ? 'linear-gradient(135deg,#bf360c,#f94144)' : 'linear-gradient(135deg,#29b6f6,#01579b)';
+  
+  document.getElementById('oppBack').style.display = 'block'; 
+  document.getElementById('oppFace').style.display = 'none'; 
+  document.getElementById('oppModal').style.display = 'flex'; 
+}
+
+window.revealCard = function() {
+  let deck = CARD_TYPE === 'setback' ? SETBACK_DECK : OPPORTUNITY_DECK;
+  CURRENT_CARD = deck[Math.floor(Math.random() * deck.length)];
+  
+  document.getElementById('oppFaceInner').className = CARD_TYPE === 'setback' ? 'opp-face-inner sb' : 'opp-face-inner';
+  document.getElementById('ocCat').textContent = CURRENT_CARD.cat; 
+  document.getElementById('ocIco').textContent = CURRENT_CARD.ico; 
+  document.getElementById('ocTtl').textContent = CURRENT_CARD.ttl; 
+  document.getElementById('ocAct').textContent = CURRENT_CARD.act; 
+  
+  if (CARD_TYPE === 'setback') {
+    let mv = CURRENT_CARD.mv || 1;
+    document.getElementById('ocRew').textContent = `Penalty: Move Back ${mv} & Lose Streak`;
+    document.getElementById('ocRew').style.color = '#d32f2f';
+    document.getElementById('ocRew').style.borderColor = '#f44336';
+    document.getElementById('ocRew').style.background = '#ffebee';
+    document.getElementById('btn-claim-card').textContent = "View Options";
+  } else {
+    let mv = CURRENT_CARD.mv || 1;
+    document.getElementById('ocRew').textContent = `Reward: +${CURRENT_CARD.pts || 0} pts, Move +${mv}`;
+    document.getElementById('ocRew').style.color = '#c8980a';
+    document.getElementById('ocRew').style.borderColor = '#f5c518';
+    document.getElementById('ocRew').style.background = '#fffbe6';
+    document.getElementById('btn-claim-card').textContent = "✓ Claim Reward";
+  }
+
+  document.getElementById('oppBack').style.display = 'none'; 
+  document.getElementById('oppFace').style.display = 'block';
+  const faceInner = document.getElementById('oppFaceInner'); 
+  faceInner.classList.remove('revealed'); void faceInner.offsetWidth; faceInner.classList.add('revealed');
+}
+
+window.claimCard = function() { 
+  document.getElementById('oppModal').style.display = 'none'; 
+  
+  if (CARD_TYPE === 'opp') {
+    if(CURRENT_CARD.pts) G.pts += CURRENT_CARD.pts;
+    incrementStreak();
+    let moves = CURRENT_CARD.mv > 0 ? CURRENT_CARD.mv : 1; 
+    advancePlayer(moves); 
+  } else {
+    const actContainer = document.getElementById('sqActionContainer');
+    let penaltyMv = CURRENT_CARD.mv || 1;
+    actContainer.innerHTML = `
+      <div style="font-size:0.85rem; color:#ff8a65; margin-bottom:10px;">${CURRENT_CARD.ttl}: ${CURRENT_CARD.act}</div>
+      <button class="btn-ghost" style="border-color:#f94144; color:#f94144;" onclick="takeSetbackPenalty(${penaltyMv})">⏬ Move Back ${penaltyMv} Spaces</button>
+      <button class="btn-ghost" style="border-color:#ff9800; color:#ffb74d;" onclick="skipNextTurn()">⏸️ Skip Next Turn Instead</button>
+      
+      <div style="margin-top:15px; padding-top:15px; border-top:1px solid rgba(255,255,255,0.1);">
+        <div style="font-size:0.8rem; font-weight:bold; color:#aed581; margin-bottom:10px;">OR Cancel Penalty via Recovery:</div>
+        <select id="recoverySelect" style="width:100%; padding:8px; border-radius:6px; background:rgba(255,255,255,0.9); border:none; margin-bottom:10px; font-family:'Nunito';">
+          ${RECOVERY_HABITS.map((r,i) => `<option value="${i}">${r.name}</option>`).join('')}
+        </select>
+        <button class="btn-gold" style="background:linear-gradient(135deg,#7cb342,#558b2f);" onclick="doRecovery()">🌿 Complete Recovery</button>
+      </div>
+    `;
+  }
+}
+
+window.takeSetbackPenalty = function(spaces) {
+  G.streak = 0; 
+  updateStatsUI(); 
+  moveBackward(spaces);
+}
+
+window.skipNextTurn = function() {
+  G.streak = 0;
+  G.skipNext = true;
+  updateStatsUI();
+  finalizeMove();
+}
+
+window.doRecovery = function() {
+  const selIdx = document.getElementById('recoverySelect').value;
+  const habit = RECOVERY_HABITS[selIdx];
+  G.pts += habit.pts;
+  incrementStreak(); 
+  document.getElementById('sqActionContainer').innerHTML = `<button class="btn-ghost" disabled>Recovered!</button>`;
+  setTimeout(() => advancePlayer(1), 800);
+}
+
+// ==========================================
+// CANVAS INTERACTION SETUP
+// ==========================================
+function setupCanvasEvents(wrapId, svgId, isHost) {
+  const wrap = document.getElementById(wrapId); const svg = document.getElementById(svgId);
+  if(!wrap) return;
+  let isP = false, sX = 0, sY = 0, vX = 0, vY = 0, scl = 1;
+  let dragSq = null, dOX = 0, dOY = 0, connFrom = null, clickStartX = 0, clickStartY = 0;
+
+  function getMousePos(e, svgElement) { const CTM = svgElement.getScreenCTM(); return { x: (e.clientX - CTM.e) / CTM.a, y: (e.clientY - CTM.f) / CTM.d }; }
+
+  wrap.addEventListener('mousedown', e => {
+    clickStartX = e.clientX; clickStartY = e.clientY;
+    const sqEl = e.target.closest('.sq-g');
+    if(isHost && sqEl) {
+      const sqId = parseInt(sqEl.dataset.id);
+      if(window.mode === 'move') { dragSq = squares.find(s=>s.id === sqId); const pt = getMousePos(e, svg); dOX = pt.x - dragSq.x; dOY = pt.y - dragSq.y; } 
+      else if (window.mode === 'connect') { connFrom = sqId; }
+    } else { isP = true; sX = e.clientX - vX; sY = e.clientY - vY; wrap.style.cursor = 'grabbing'; }
+  });
+  
+  window.addEventListener('mousemove', e => {
+    if(isP) { vX = e.clientX - sX; vY = e.clientY - sY; svg.setAttribute('viewBox', `${-vX/scl} ${-vY/scl} ${wrap.clientWidth/scl} ${wrap.clientHeight/scl}`); }
+    if(isHost && dragSq && window.mode === 'move') { const pt = getMousePos(e, svg); dragSq.x = pt.x - dOX; dragSq.y = pt.y - dOY; renderCanvas(true); }
+    if(isHost && connFrom !== null && window.mode === 'connect') {
+      const st = squares.find(s=>s.id === connFrom); const pt = getMousePos(e, svg); const safeType = TYPE_COLORS[st.type] ? st.type : 'activity';
+      document.getElementById('host-temp-lines').innerHTML = `<path d="M${st.x+SOFF},${st.y+SOFF} L${pt.x},${pt.y}" stroke="${TYPE_COLORS[safeType].l}" stroke-width="46" stroke-linecap="round" stroke-dasharray="15" opacity="0.5"/>`;
+    }
+  });
+  
+  window.addEventListener('mouseup', e => {
+    isP = false; wrap.style.cursor = isHost && window.mode==='connect' ? 'crosshair' : 'grab'; dragSq = null;
+    const dist = Math.hypot(e.clientX - clickStartX, e.clientY - clickStartY);
+    if(isHost && dist < 5 && window.mode === 'move') { 
+      const sqEl = e.target.closest('.sq-g'); 
+      if(sqEl) { 
+        selSqId = parseInt(sqEl.dataset.id); const sq = squares.find(s=>s.id === selSqId);
+        document.getElementById('ep-title').textContent = `Edit Square ${sq.id+1}`;
+        document.getElementById('ep-label').value = sq.label !== undefined ? sq.label : (sq.id+1);
+        document.getElementById('ep-name').value = sq.name; document.getElementById('ep-type').value = sq.type; 
+        document.getElementById('editor-panel').style.display = 'block'; renderCanvas(true);
+      } else { 
+        selSqId = null; document.getElementById('editor-panel').style.display = 'none'; renderCanvas(true); 
+      } 
+    }
+    if(isHost && connFrom !== null && window.mode === 'connect') {
+      const sqEl = e.target.closest('.sq-g');
+      if(sqEl) { const targetId = parseInt(sqEl.dataset.id); if(targetId !== connFrom && !connections.find(c => c.from === connFrom && c.to === targetId)) { connections.push({from: connFrom, to: targetId}); } }
+      connFrom = null; document.getElementById('host-temp-lines').innerHTML = ''; renderCanvas(true);
+    }
+  });
+
+  wrap.addEventListener('wheel', e => { e.preventDefault(); scl = Math.min(2.5, Math.max(0.3, scl * (e.deltaY < 0 ? 1.1 : 0.9))); svg.setAttribute('viewBox', `${-vX/scl} ${-vY/scl} ${wrap.clientWidth/scl} ${wrap.clientHeight/scl}`); });
+}
+
+window.onload = () => { setupCanvasEvents('host-canvas-wrap', 'host-svg', true); setupCanvasEvents('game-canvas-wrap', 'game-svg', false); };
+window.showScreen = function(id) { document.querySelectorAll('.screen').forEach(s => s.classList.remove('on')); document.getElementById(id).classList.add('on'); }
+window.goHost = function() { 
+  let savedCode = localStorage.getItem('wq26_last_host');
+  if(!savedCode) { savedCode = Math.random().toString(36).slice(2,7).toUpperCase(); localStorage.setItem('wq26_last_host', savedCode); }
+  GAME_CODE = savedCode; document.getElementById('hostCodeBadge').textContent = GAME_CODE;
+  let bData = localStorage.getItem(`wq26_board_${GAME_CODE}`);
+  if(bData) { 
+    let p = JSON.parse(bData); squares = p.squares||[]; connections = p.connections||[]; 
+    if(p.MASTER_QUESTS) MASTER_QUESTS = p.MASTER_QUESTS;
+    if(p.OPPORTUNITY_DECK) OPPORTUNITY_DECK = p.OPPORTUNITY_DECK;
+    if(p.SETBACK_DECK) SETBACK_DECK = p.SETBACK_DECK;
+    if(p.RECOVERY_HABITS) RECOVERY_HABITS = p.RECOVERY_HABITS;
+    if(squares.length === 0) initDefaultBoard(); 
+  } else { initDefaultBoard(); }
+  showScreen('s-host'); renderCanvas(true); 
+}
+window.setMode = function(m) { window.mode = m; document.getElementById('btn-move').classList.toggle('on', m==='move'); document.getElementById('btn-conn').classList.toggle('on', m==='connect'); document.getElementById('host-canvas-wrap').className = `canvas-wrap ${m==='connect'?'connect-mode':''}`; if(m === 'connect') { selSqId = null; document.getElementById('editor-panel').style.display = 'none'; renderCanvas(true); } }
+window.saveSq = function() { if(selSqId === null) return; const sq = squares.find(s=>s.id === selSqId); sq.label = document.getElementById('ep-label').value; sq.name = document.getElementById('ep-name').value; sq.type = document.getElementById('ep-type').value; renderCanvas(true); }
+window.deleteSq = function() { if(selSqId === null) return; if(confirm("Delete square?")) { squares = squares.filter(s=>s.id !== selSqId); connections = connections.filter(c=>c.from !== selSqId && c.to !== selSqId); selSqId = null; document.getElementById('editor-panel').style.display = 'none'; renderCanvas(true); } }
+window.closeEditor = function() { selSqId = null; document.getElementById('editor-panel').style.display = 'none'; renderCanvas(true); }
+window.deleteConn = function(idx) { if(window.mode === 'connect' && confirm("Delete connection?")) { connections.splice(idx, 1); renderCanvas(true); } }
+window.addSquare = function() { const newId = squares.length > 0 ? Math.max(...squares.map(s=>s.id)) + 1 : 0; const wrap = document.getElementById('host-canvas-wrap'); const svg = document.getElementById('host-svg'); const CTM = svg.getScreenCTM(); const rect = wrap.getBoundingClientRect(); const cx = ((rect.left + rect.width/2) - CTM.e) / CTM.a; const cy = ((rect.top + rect.height/2) - CTM.f) / CTM.d; squares.push({id: newId, n: squares.length+1, x: cx-SOFF, y: cy-SOFF, type: 'activity', name: 'New Square', label: String(newId+1)}); renderCanvas(true); }
+document.getElementById('editor-panel').addEventListener('mousedown', e => e.stopPropagation());
+</script>
+</body>
+</html>
